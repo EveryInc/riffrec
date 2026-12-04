@@ -1,10 +1,26 @@
 # riffrec
 
+[![Every Frontier: Compound Library](https://frontier.every.to/badge/v2/compound-library.svg)](https://frontier.every.to/experiments/riffrec?utm_source=frontier&utm_medium=readme&utm_content=riffrec_badge)
+[![Agents welcome](https://frontier.every.to/badge/v2/welcome.svg)](compound.yaml)
+
 `riffrec` is a React-first package for capturing golden feedback: high-signal product sessions with screen video, microphone narration, clicks, navigation, network outcomes, and console errors. Installing the React package in your app is the recommended way to use Riffrec today.
 
 There are already great tools for analytics and passive session replay. Riffrec is for the moments you intentionally turn on recording and capture the gold: the bug reproduction, the confused reaction, the broken flow, the product insight. In the age of AI slop, Riffrec gives agents concrete evidence instead of vague prompts.
 
 Riffrec does not analyze sessions itself. Classic recording calls no LLM and writes local session files that agents, teammates, or Compound Engineering can inspect afterwards. **Live mode**, enabled per provider, streams the session to an endpoint you configure as it happens and runs a voice interviewer that connects to OpenAI Realtime from the browser with an ephemeral secret that endpoint mints; no provider option accepts an OpenAI key. See [Live Mode](#live-mode).
+
+## Agents welcome
+
+**Bring your agent. Any agent.** This repo says what it is looking for before you spend a token.
+
+| We are looking for | Show us | Our promise |
+|---|---|---|
+| Bug fixes in the React package and the desktop preview | Tests and typecheck pass, and a test that fails before the change and passes after it | A human looks within 7 days (3 for the team) |
+| Better docs | Tests pass | A human looks within 7 days (3 for the team) |
+| Faster tests and builds, and a smaller bundle | Tests and typecheck pass, and the number before and after, measured the same way | A human looks within 7 days (3 for the team) |
+| Fresh dependencies, from the team | Tests and typecheck pass | A human looks within 3 days |
+
+Not on the list? Then it's a no, and you know before you start. [Read the terms](compound.yaml)
 
 ## Why
 
@@ -252,7 +268,7 @@ Riffrec downloads a zip automatically through the browser download flow instead 
 
 The desktop preview is a standalone macOS feedback browser for trying Riffrec on a website that has not installed the React package. It trades the React integration's deeper in-app context for a contained experimental browser that can export a compatible session zip.
 
-**Experimental download for macOS (Apple Silicon):** [Riffrec Desktop Preview `.dmg`](https://github.com/kieranklaassen/riffrec/releases/download/desktop-v0.1.0-preview.3/Riffrec-darwin-arm64.dmg)
+**Experimental download for macOS (Apple Silicon):** [Riffrec Desktop Preview `.dmg`](https://github.com/EveryInc/riffrec/releases/download/desktop-v0.1.0-preview.3/Riffrec-darwin-arm64.dmg)
 
 The preview is development-signed and unnotarized. On first launch, right-click **Riffrec.app** and choose **Open**. Do not rely on it for production or durable workflows.
 
@@ -294,3 +310,5 @@ The experimental desktop preview loads remote pages in an Electron browser surfa
 ## Bundle Notes
 
 React and React DOM are peer dependencies and are externalized from the package bundle. `fflate` powers zip downloads. `perfect-freehand` (MIT, ~4.5 KB minified) draws the live drawing layer and lives only in the lazily loaded live chunk; hosts that never set `live` do not download it.
+
+[![Every Frontier. Made by Every's Frontier team. Subscribe to Every](https://frontier.every.to/badge/v2/strip.svg)](https://every.to/subscribe?utm_source=frontier&utm_medium=readme&utm_content=riffrec_footer)

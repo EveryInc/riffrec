@@ -1,0 +1,16 @@
+# Compound Engineering settings for this repo, shared by everyone who works here.
+# A personal override goes in .compound-engineering/config.local.yaml, same keys.
+
+# --- Sweep (ce-sweep) ---
+# Feedback on Riffrec arrives as GitHub issues in this repository.
+# approved: false keeps the sweep read only: it reads the issues and folds them
+# into docs/plans/feedback-sweep-plan.md, and never labels an issue. The owner
+# turns labelling on by setting approved: true, or with /ce-sweep reconfigure.
+
+feedback_sources:
+  - { type: github-issues, id: gh-issues, target: EveryInc/riffrec, ack_action: "feedback:ack", closeout_action: "feedback:resolved", sensitive: false, approved: false }
+
+sweep_state_path: docs/feedback-sweep/state.yml   # committed, so every checkout shares one record
+sweep_ack_cap: 25                                 # max acks per source per run before the circuit breaker
+sweep_lease_ttl_minutes: 60                       # single-writer lease staleness threshold
+sweep_shared_branch: false                        # one checkout commits; no shared docs branch
