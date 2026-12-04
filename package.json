@@ -39,12 +39,12 @@
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/kieranklaassen/riffrec.git"
+    "url": "git+https://github.com/EveryInc/riffrec.git"
   },
   "bugs": {
-    "url": "https://github.com/kieranklaassen/riffrec/issues"
+    "url": "https://github.com/EveryInc/riffrec/issues"
   },
-  "homepage": "https://github.com/kieranklaassen/riffrec#readme",
+  "homepage": "https://github.com/EveryInc/riffrec#readme",
   "peerDependencies": {
     "react": ">=16.8.0",
     "react-dom": ">=16.8.0"

@@ -268,7 +268,7 @@ Riffrec downloads a zip automatically through the browser download flow instead 
 
 The desktop preview is a standalone macOS feedback browser for trying Riffrec on a website that has not installed the React package. It trades the React integration's deeper in-app context for a contained experimental browser that can export a compatible session zip.
 
-**Experimental download for macOS (Apple Silicon):** [Riffrec Desktop Preview `.dmg`](https://github.com/kieranklaassen/riffrec/releases/download/desktop-v0.1.0-preview.3/Riffrec-darwin-arm64.dmg)
+**Experimental download for macOS (Apple Silicon):** [Riffrec Desktop Preview `.dmg`](https://github.com/EveryInc/riffrec/releases/download/desktop-v0.1.0-preview.3/Riffrec-darwin-arm64.dmg)
 
 The preview is development-signed and unnotarized. On first launch, right-click **Riffrec.app** and choose **Open**. Do not rely on it for production or durable workflows.
 

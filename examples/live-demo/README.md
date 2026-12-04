@@ -15,7 +15,7 @@ The whole integration is one line in [`src/main.tsx`](src/main.tsx):
 ## Run it
 
 ```sh
-git clone https://github.com/kieranklaassen/riffrec
+git clone https://github.com/EveryInc/riffrec
 cd riffrec && npm install          # riffrec's runtime deps (fflate, perfect-freehand) for the linked package
 cd examples/live-demo && npm install && npm run dev
 ```
