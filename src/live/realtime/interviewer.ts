@@ -180,12 +180,6 @@ export interface InterviewerOptions {
   onStatus?: (status: InterviewerStatus) => void;
 }
 
-interface QueuedQuestion {
-  unit_id: string;
-  question: string;
-  requeued: number;
-}
-
 /** A page-side item held while a response is active or the link is down (KTD6). */
 type PendingItem = { kind: "text"; text: string } | { kind: "image"; text: string; jpegBase64: string; frameId: string };
 
@@ -275,7 +269,7 @@ function describeTrigger(trigger: ProactiveFrameTrigger): string {
   }
 }
 
-function formatQuestion(question: QueuedQuestion): string {
+function formatQuestion(question: UnitQuestion): string {
   return (
     `[ENDPOINT QUESTION] The coding agent asks about unit ${question.unit_id}: "${question.question}" ` +
     "Read it to the riffer in your own words, then relay their answer with relay_answer for that unit."
@@ -325,8 +319,8 @@ export class Interviewer {
   /** A `look_at_screen` answered while a response was active: the model continues once that response settles. */
   private responseOwedAfterTool = false;
 
-  private readonly queue: QueuedQuestion[] = [];
-  private voicing: QueuedQuestion | null = null;
+  private readonly queue: UnitQuestion[] = [];
+  private voicing: UnitQuestion | null = null;
   private voicingInterrupted = false;
   private readonly pendingItems: PendingItem[] = [];
 
@@ -410,8 +404,8 @@ export class Interviewer {
       connecting: this.connecting,
       responseActive: this.responseActive,
       rifferSpeaking: this.rifferSpeaking,
-      queuedQuestions: this.queue.map((entry) => this.session.questionFor(entry.unit_id) ?? toUnitQuestion(entry)),
-      voicing: this.voicing ? (this.session.questionFor(this.voicing.unit_id) ?? toUnitQuestion(this.voicing)) : null,
+      queuedQuestions: this.queue.map((entry) => this.currentQuestion(entry) ?? entry),
+      voicing: this.voicing ? (this.currentQuestion(this.voicing) ?? this.voicing) : null,
       unavailable: this.unavailable,
       mintAttempts: this.mintAttempts,
       connections: this.connections,
@@ -1054,18 +1048,25 @@ export class Interviewer {
   // Endpoint questions (KTD6)
   // ---------------------------------------------------------------------
 
+  private currentQuestion(entry: UnitQuestion): UnitQuestion | null {
+    const current = this.session.questionFor(entry.unit_id);
+    return current?.question === entry.question ? current : null;
+  }
+
   private enqueueQuestion(question: UnitQuestion): void {
     if (question.answered) return;
-    if (this.queue.some((entry) => entry.unit_id === question.unit_id)) return;
-    if (this.voicing?.unit_id === question.unit_id) return;
-    this.queue.push({ unit_id: question.unit_id, question: question.question, requeued: 0 });
+    if (this.voicing?.unit_id === question.unit_id && this.voicing.question === question.question) return;
+    const index = this.queue.findIndex((entry) => entry.unit_id === question.unit_id);
+    if (index === -1) this.queue.push(question);
+    else this.queue[index] = question;
     this.scheduleFlush();
     this.emitStatus();
   }
 
-  private requeue(question: QueuedQuestion): void {
-    if (this.queue.some((entry) => entry.unit_id === question.unit_id)) return;
-    this.queue.unshift({ ...question, requeued: question.requeued + 1 });
+  private requeue(question: UnitQuestion): void {
+    const current = this.currentQuestion(question);
+    if (!current || current.answered || this.queue.some((entry) => entry.unit_id === current.unit_id)) return;
+    this.queue.unshift(current);
   }
 
   private dropQuestion(unitId: string): void {
@@ -1105,9 +1106,9 @@ export class Interviewer {
       return;
     }
     const next = this.queue.shift()!;
-    const current = this.session.questionFor(next.unit_id);
+    const current = this.currentQuestion(next);
     const unit = this.session.unit(next.unit_id);
-    if ((current && current.answered) || !unit || unit.status === "withdrawn") {
+    if (!current || current.answered || !unit || unit.status === "withdrawn") {
       this.scheduleFlush();
       return;
     }
@@ -1183,10 +1184,6 @@ export class Interviewer {
   private emitStatus(): void {
     this.onStatus?.(this.status);
   }
-}
-
-function toUnitQuestion(entry: QueuedQuestion): UnitQuestion {
-  return { unit_id: entry.unit_id, question: entry.question, t: 0, answered: false };
 }
 
 export function createInterviewer(options: InterviewerOptions): Interviewer {

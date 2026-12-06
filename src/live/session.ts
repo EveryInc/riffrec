@@ -811,12 +811,8 @@ export class LiveSession {
 
   /** The riffer's answer to an endpoint question, spoken (`relay_answer`) or typed. */
   answer(unitId: string, text: string): LiveAnswer | null {
-    const unit = this.units.get(unitId);
-    if (!unit) return null;
-    // One answer per question: the interviewer can relay the same reply twice, and a unit the
-    // endpoint already moved on has nothing left to answer.
-    if (!this.units.openQuestions().some((question) => question.unit_id === unitId)) return null;
-    this.units.answer(unitId);
+    // Only the first answer to the current question can enqueue an envelope.
+    if (!this.units.answer(unitId)) return null;
     const answer: LiveAnswer = { unit_id: unitId, text };
     this.answers.push(answer);
     this.emit("answer", answer);

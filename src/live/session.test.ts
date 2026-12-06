@@ -440,7 +440,40 @@ describe("LiveSession units and withdrawals", () => {
     expect(session.noteFor(id)).toBe("moved");
   });
 
-  it("drops a second answer to a question that is already answered", async () => {
+  it("does not surface a replayed question twice or accept a second typed answer", async () => {
+    vi.useFakeTimers();
+    const h = harness();
+    const session = track(LiveSession.create(h.options()));
+    const asks: string[] = [];
+    session.on("ask", ({ question }) => asks.push(question.question));
+    session.start();
+    const [id] = recordUnits(session, 1);
+    await session.send();
+    await h.endpoint.wait();
+    await h.endpoint.ack(session.allCheckpoints()[0].id);
+
+    const question = "Which header?";
+    await h.endpoint.ask(id, question);
+    await vi.waitFor(() => expect(asks).toEqual([question]));
+    await h.endpoint.ask(id, question);
+    await vi.advanceTimersByTimeAsync(0);
+    expect.soft(asks).toEqual([question]);
+
+    const answer = { unit_id: id, text: "The compact one" };
+    expect(session.answer(id, answer.text)).toEqual(answer);
+    expect(session.openQuestions()).toEqual([]);
+    const accepted = await h.endpoint.wait();
+    expect(accepted.body).toMatchObject({ kind: "answer", answers: [answer] });
+
+    await h.endpoint.ask(id, question);
+    await vi.advanceTimersByTimeAsync(0);
+    expect.soft(session.openQuestions()).toEqual([]);
+    expect.soft(session.answer(id, answer.text)).toBeNull();
+    await settled(session);
+    expect(h.endpoint.status().pending_batch_ids).toHaveLength(1);
+  });
+
+  it("drops an answer retry but accepts a different follow-up on the same unit", async () => {
     const h = harness();
     const session = track(LiveSession.create(h.options()));
     session.start();
@@ -456,6 +489,16 @@ describe("LiveSession units and withdrawals", () => {
     expect(session.relayAnswer(id, "The compact one")).not.toBeNull();
     expect(session.relayAnswer(id, "The compact one")).toBeNull();
     expect(session.answer("unit_missing", "x")).toBeNull();
+
+    await h.endpoint.ask(id, "Should it stay sticky?");
+    await vi.waitFor(() => expect(session.openQuestions()).toMatchObject([{ question: "Should it stay sticky?" }]));
+    expect(session.answer(id, "Only on desktop")).toEqual({ unit_id: id, text: "Only on desktop" });
+    expect(session.openQuestions()).toEqual([]);
+    await settled(session);
+    expect(h.endpoint.received.filter((event) => event.type === "answer").map((event) => event.payload)).toEqual([
+      { unit_id: id, text: "The compact one" },
+      { unit_id: id, text: "Only on desktop" }
+    ]);
   });
 
   it("folds a drawing-only unit into the spoken unit that follows on the same element", () => {

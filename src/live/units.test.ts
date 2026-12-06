@@ -130,6 +130,8 @@ describe("UnitStore", () => {
     store.add(unit("u2"));
     store.applyStatus("u1", "triaging");
     store.withdraw("u1");
+    store.ask("u2", "Which header?", 5);
+    store.answer("u2");
     store.ask("u2", "Which one?", 10);
 
     const restored = UnitStore.fromSnapshot(JSON.parse(JSON.stringify(store.snapshot())));
@@ -137,5 +139,7 @@ describe("UnitStore", () => {
     expect(restored.snapshot()).toEqual(store.snapshot());
     expect(restored.isReleased("u1")).toBe(true);
     expect(restored.hasHeldWork()).toBe(true);
+    restored.ask("u2", "Which header?", 20);
+    expect(restored.openQuestions()).toMatchObject([{ unit_id: "u2", question: "Which one?" }]);
   });
 });

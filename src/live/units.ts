@@ -45,6 +45,7 @@ export interface UnitStoreSnapshot {
   released: string[];
   pendingWithdrawals: string[];
   questions: UnitQuestion[];
+  pastQuestions?: Array<[unitId: string, texts: string[]]>;
   notes: Record<string, string>;
   guesses: Record<string, string>;
 }
@@ -56,6 +57,7 @@ export class UnitStore {
   /** Post-release withdrawals not yet forwarded by a checkpoint. */
   private pendingWithdrawals: string[] = [];
   private readonly questions = new Map<string, UnitQuestion>();
+  private readonly pastQuestions = new Map<string, Set<string>>();
   private readonly notes = new Map<string, string>();
   private readonly guesses = new Map<string, string>();
 
@@ -68,6 +70,7 @@ export class UnitStore {
     for (const id of snapshot.released) store.released.add(id);
     store.pendingWithdrawals = [...snapshot.pendingWithdrawals];
     for (const question of snapshot.questions) store.questions.set(question.unit_id, question);
+    for (const [id, texts] of snapshot.pastQuestions ?? []) store.pastQuestions.set(id, new Set(texts));
     for (const [id, note] of Object.entries(snapshot.notes)) store.notes.set(id, note);
     for (const [id, guess] of Object.entries(snapshot.guesses)) store.guesses.set(id, guess);
     return store;
@@ -79,6 +82,9 @@ export class UnitStore {
       released: [...this.released],
       pendingWithdrawals: [...this.pendingWithdrawals],
       questions: [...this.questions.values()],
+      ...(this.pastQuestions.size > 0 && {
+        pastQuestions: Array.from(this.pastQuestions, ([id, texts]) => [id, [...texts]])
+      }),
       notes: Object.fromEntries(this.notes),
       guesses: Object.fromEntries(this.guesses)
     };
@@ -199,6 +205,14 @@ export class UnitStore {
   ask(id: string, question: string, t: number): UnitQuestion | null {
     const unit = this.units.get(id);
     if (!unit) return null;
+    const current = this.questions.get(id);
+    const past = this.pastQuestions.get(id);
+    // SSE has no question ID. Reconnects replay the same text for the same unit.
+    if (current?.question === question || past?.has(question)) return null;
+    if (current) {
+      if (past) past.add(current.question);
+      else this.pastQuestions.set(id, new Set([current.question]));
+    }
     this.released.add(id);
     if (unit.status !== "withdrawn") this.units.set(id, { ...unit, status: "needs_info" });
     const entry: UnitQuestion = { unit_id: id, question, t, answered: false };
@@ -208,7 +222,7 @@ export class UnitStore {
 
   answer(id: string): UnitQuestion | null {
     const question = this.questions.get(id);
-    if (!question) return null;
+    if (!question || question.answered) return null;
     const answered = { ...question, answered: true };
     this.questions.set(id, answered);
     return answered;

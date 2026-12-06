@@ -434,6 +434,68 @@ describe("Interviewer tools", () => {
     expect(batch.answers).toEqual([{ unit_id: id, text: "The brand red" }]);
   });
 
+  it("does not revoice an answered question or checkpoint its retried reply after reconnect", async () => {
+    const h = harness();
+    const streamSubscription = vi.spyOn(h.endpoint, "onServerEvent");
+    await h.goLive();
+    const id = await h.recordUnit();
+    await h.session.send();
+    await h.endpoint.wait();
+    await h.endpoint.ack(h.session.allCheckpoints()[0].id);
+    await h.ask(id, "Which shade of red?");
+    await vi.advanceTimersByTimeAsync(QUESTION_SILENCE_MS);
+    const originalPrompts = h.questionTexts();
+    expect(originalPrompts).toHaveLength(1);
+
+    const reply = { unit_id: id, answer_text: "The brand red" };
+    await h.realtime.replay([
+      { type: "response_started", response_id: "resp_question" },
+      { type: "speech_started", t: 2000 },
+      { type: "response_done", response_id: "resp_question" },
+      { type: "speech_stopped", t: 2800 },
+      { type: "transcript", transcript: transcript("t_reply", reply.answer_text, 2800) },
+      h.realtime.toolCall({ name: "relay_answer", arguments: reply })
+    ]);
+    expect(h.realtime.toolResults.at(-1)?.output).toMatchObject({ ok: true, unit_id: id });
+    const accepted = await h.endpoint.wait();
+    expect(accepted.body).toMatchObject({ kind: "answer", answers: [{ unit_id: id, text: reply.answer_text }] });
+    await h.endpoint.setUnitStatus(id, "applied");
+    await vi.waitFor(() => expect(h.session.unit(id)?.status).toBe("applied"));
+
+    await h.realtime.emit({ type: "closed", reason: "peer_failed" });
+    await vi.waitFor(() => expect(h.connects).toBe(2));
+    expect(h.session.status).toBe("live");
+    // Replay the original SSE frame without issuing a new ask on the agent API.
+    const [deliver] = streamSubscription.mock.lastCall!;
+    deliver(h.endpoint.serverEventsNamed("ask")[0]);
+    await vi.advanceTimersByTimeAsync(QUESTION_SILENCE_MS);
+    expect.soft(h.questionTexts()).toEqual(originalPrompts);
+    expect.soft(h.session.unit(id)?.status).toBe("applied");
+
+    await h.realtime.emit(h.realtime.toolCall({ name: "relay_answer", arguments: reply }));
+    await vi.advanceTimersByTimeAsync(0);
+    expect(h.endpoint.status().pending_batch_ids).toHaveLength(1);
+  });
+
+  it("voices a new follow-up on the same unit after the previous response settles", async () => {
+    const h = harness();
+    await h.goLive();
+    const id = await h.recordUnit();
+    await h.ask(id, "Which shade of red?");
+    await vi.advanceTimersByTimeAsync(QUESTION_SILENCE_MS);
+    await h.realtime.emit({ type: "response_started", response_id: "resp_first_question" });
+    await h.realtime.emit(h.realtime.toolCall({ name: "relay_answer", arguments: { unit_id: id, answer_text: "Brand red" } }));
+    await h.ask(id, "Where should the label go?");
+    expect(h.questionTexts()).toHaveLength(1);
+
+    await h.realtime.emit({ type: "response_done", response_id: "resp_first_question" });
+    await vi.advanceTimersByTimeAsync(QUESTION_SILENCE_MS);
+    expect(h.questionTexts()).toEqual([
+      expect.stringContaining("Which shade of red?"),
+      expect.stringContaining("Where should the label go?")
+    ]);
+  });
+
   it("forwards speech events to the checkpoint timer so a silence checkpoint follows a unit", async () => {
     const h = harness();
     await h.goLive();
