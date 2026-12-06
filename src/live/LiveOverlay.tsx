@@ -192,6 +192,7 @@ export default function LiveMount({
         onConsent={(result) => runtime?.consent(result)}
         onAnnotation={runtime?.annotation}
         onFinished={(result) => runtime?.finished(result)}
+        onMuteChange={(muted) => runtime?.setMuted(muted)}
         onPauseChange={handlePause}
         onRetryVoice={() => runtime?.retryVoice()}
         nextSession={nextSession}

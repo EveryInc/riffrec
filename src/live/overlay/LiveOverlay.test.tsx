@@ -143,9 +143,15 @@ describe("LiveOverlay", () => {
   let container: HTMLDivElement;
   let root: Root;
 
-  const render = async (props: LiveOverlayProps) => {
+  const render = async (props: Omit<LiveOverlayProps, "onMuteChange">) => {
     await act(async () => {
-      root.render(<LiveOverlay getUserMedia={() => Promise.resolve(fakeStream())} {...props} />);
+      root.render(
+        <LiveOverlay
+          getUserMedia={() => Promise.resolve(fakeStream())}
+          {...props}
+          onMuteChange={(muted) => props.session.setMuted(muted)}
+        />
+      );
     });
   };
 

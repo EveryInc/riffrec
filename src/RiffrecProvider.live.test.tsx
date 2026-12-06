@@ -365,6 +365,29 @@ describe("RiffrecProvider live mode (U7)", () => {
       expect((await mic).getAudioTracks().every((track) => !track.enabled)).toBe(true);
     });
 
+    it.each(["panel", "pill", "keyboard"])("mutes and restores live audio through the %s control", async (control) => {
+      await goLive();
+      const realtime = mocks.realtime!;
+      const mic = await getUserMedia.mock.results[0]!.value as MediaStream;
+      const [track] = mic.getAudioTracks();
+      if (control === "pill") await clickSelector("[data-riffrec-live-collapse]");
+      const toggle = () => {
+        if (control === "keyboard") {
+          return act(async () => {
+            window.dispatchEvent(new KeyboardEvent("keydown", { key: "m" }));
+          });
+        }
+        return clickSelector(control === "pill" ? "[data-riffrec-live-pill-mute]" : "[data-riffrec-live-mute]");
+      };
+
+      await toggle();
+      expect(realtime.muted).toBe(true);
+      expect(track.enabled).toBe(false);
+      await toggle();
+      expect(realtime.muted).toBe(false);
+      expect(track.enabled).toBe(true);
+    });
+
     it("stop() ends the session, assembles the archive with the live files, and clears storage", async () => {
       const onSessionComplete = vi.fn();
       await goLive({ download: false, onSessionComplete });

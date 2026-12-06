@@ -34,6 +34,7 @@ export interface LiveOverlayProps {
   onAnnotation?: (annotation: LiveAnnotation) => void;
   /** End flow finished: the `final` checkpoint left, and the endpoint did or did not end the session. */
   onFinished?: (result: FinishResult) => void;
+  onMuteChange: (muted: boolean) => void;
   /** Controlled pause of frame and stream capture (R25); uncontrolled when omitted. */
   paused?: boolean;
   onPauseChange?: (paused: boolean) => void;
@@ -545,6 +546,7 @@ export function LiveOverlay({
   onDecline,
   onAnnotation,
   onFinished,
+  onMuteChange,
   paused: controlledPaused,
   onPauseChange,
   onRetryVoice,
@@ -707,6 +709,8 @@ export function LiveOverlay({
     onPauseChangeRef.current?.(next);
   }, [paused, controlledPaused]);
 
+  const toggleMute = () => onMuteChange(!snapshot.muted);
+
   const handleMode = useCallback((mode: ExecutionMode) => session.setMode(mode), [session]);
   const handleSend = useCallback(async () => {
     const emitted = await session.send();
@@ -796,7 +800,7 @@ export function LiveOverlay({
         keys.d = () => pickTool("draw");
         keys.n = () => pickTool("pin");
       }
-      if (canMute) keys.m = () => session.setMuted(!snapshot.muted);
+      if (canMute) keys.m = toggleMute;
       act = keys[key];
     }
     if (!act) return;
@@ -912,7 +916,7 @@ export function LiveOverlay({
         title={muted ? "Unmute your mic (M)" : "Mute your mic. The session keeps streaming. (M)"}
         disabled={!canMute}
         style={{ ...rowButtonStyle, flex: 1, minWidth: 0, background: muted ? "#f2f4f7" : "#ffffff" }}
-        onClick={() => session.setMuted(!muted)}
+        onClick={toggleMute}
       >
         <span aria-hidden="true" style={dot(muted ? "#98a2b3" : connecting ? "#f79009" : "#12b76a")} />
         <span style={{ flex: 1, textAlign: "left" }}>{label}</span>
@@ -1033,7 +1037,7 @@ export function LiveOverlay({
                 borderRadius: 999,
                 ...(snapshot.muted ? { background: "#fef3f2", borderColor: "#fecdca", color: "#b42318" } : {})
               }}
-              onClick={() => session.setMuted(!snapshot.muted)}
+              onClick={toggleMute}
             >
               <span aria-hidden="true" style={dot(snapshot.muted ? "#f04438" : "#12b76a")} />
               {snapshot.muted ? "Muted" : "Mic on"}
