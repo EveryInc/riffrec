@@ -110,6 +110,47 @@ describe("RiffrecProvider session completion", () => {
     expect(container.textContent).not.toContain("We downloaded the zip file.");
   });
 
+  it("cancels beforeunload only while the session is active or being finalized", async () => {
+    let releaseWriter: (value: SessionResult) => void = () => {};
+    mocks.writerStop.mockImplementation(
+      () => new Promise<SessionResult>((resolve) => {
+        releaseWriter = resolve;
+      })
+    );
+    const onSessionComplete = vi.fn(async () => {});
+    await renderProvider({ download: false, onSessionComplete });
+
+    // Idle before the session starts: leaving must not prompt.
+    expect(cancelsBeforeUnload()).toBe(false);
+
+    await clickButton("Start test");
+    await vi.waitFor(() => expect(statusText()).toBe("recording"));
+    expect(cancelsBeforeUnload()).toBe(true);
+
+    await clickButton("Stop and save");
+    expect(statusText()).toBe("stopping");
+    // The archive is still being written: leaving must still prompt.
+    expect(cancelsBeforeUnload()).toBe(true);
+
+    releaseWriter(result);
+    await vi.waitFor(() => expect(statusText()).toBe("idle"));
+    expect(onSessionComplete).toHaveBeenCalledWith(result);
+    // Finalization finished: leaving must not prompt again.
+    expect(cancelsBeforeUnload()).toBe(false);
+  });
+
+  it("stops canceling beforeunload once the provider unmounts mid-recording", async () => {
+    await renderProvider({ download: false });
+
+    await clickButton("Start test");
+    await vi.waitFor(() => expect(statusText()).toBe("recording"));
+    expect(cancelsBeforeUnload()).toBe(true);
+
+    await act(async () => root.unmount());
+
+    expect(cancelsBeforeUnload()).toBe(false);
+  });
+
   async function renderProvider(options: RiffrecSessionOptions, onError = vi.fn()) {
     await act(async () => {
       root.render(
@@ -125,5 +166,16 @@ describe("RiffrecProvider session completion", () => {
       .find((candidate) => candidate.textContent === name);
     expect(button).toBeTruthy();
     await act(async () => button!.click());
+  }
+
+  function statusText(): string | null {
+    return container.querySelector("[data-testid='status']")?.textContent ?? null;
+  }
+
+  /** Dispatches a cancelable beforeunload on the window; true when it was canceled. */
+  function cancelsBeforeUnload(): boolean {
+    const event = new Event("beforeunload", { cancelable: true });
+    window.dispatchEvent(event);
+    return event.defaultPrevented;
   }
 });

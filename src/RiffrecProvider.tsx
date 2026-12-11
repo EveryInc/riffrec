@@ -495,6 +495,30 @@ export function RiffrecProvider({
     [stop]
   );
 
+  /**
+   * Issue #17: following a link that loads a new document while a feedback
+   * recording is active -- or while its archive is still being finalized --
+   * discards the in-memory session with no way to recover it. Warn before
+   * unload for exactly the phases the stop overlay covers; live sessions are
+   * exempt because they are built to survive a reload (KTD15, KTD16). The
+   * listener follows the status, so finalization ending in success or failure
+   * removes it, and so does unmounting the provider.
+   */
+  const shouldWarnBeforeUnload =
+    status === "recording" || (status === "stopping" && !isLiveStopping);
+
+  useEffect(() => {
+    if (!shouldWarnBeforeUnload || typeof window === "undefined") return;
+    const warnBeforeUnload = (event: BeforeUnloadEvent) => {
+      // `preventDefault` is the standard dialog trigger; the `returnValue`
+      // assignment covers engines that ignore it (Chrome/Edge < 119).
+      event.preventDefault();
+      event.returnValue = true;
+    };
+    window.addEventListener("beforeunload", warnBeforeUnload);
+    return () => window.removeEventListener("beforeunload", warnBeforeUnload);
+  }, [shouldWarnBeforeUnload]);
+
   const handleLiveHandle = useCallback((handle: LiveHandle | null) => {
     liveHandle.current = handle;
     setLiveReady(handle !== null);
